@@ -27,9 +27,9 @@ class PathNormalizerTest extends TestCase
     }
 
     private function normalize(
-        string $path,
-        string $directorySeparator = DIRECTORY_SEPARATOR,
-        string $workingDirectory = null,
+        string      $path,
+        string      $directorySeparator = DIRECTORY_SEPARATOR,
+        string|null $workingDirectory = null,
     ): string
     {
         $workingDirectory ??= __DIR__;

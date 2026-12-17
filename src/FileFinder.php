@@ -41,8 +41,7 @@ readonly class FileFinder implements FileFinderInterface
                 }
             }
         }
-
-        finally{
+        finally {
             // Always close the directory handle
             closedir($handle);
         }
