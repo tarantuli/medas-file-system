@@ -14,6 +14,12 @@ namespace Medas\FileSystem\ConfigOptions;
 
 use Medas\Core\{Attributes\Service, Interfaces\ConfigGroup, Interfaces\ConfigOption};
 
+/**
+ * Config option `file-system.allowed-base-paths`: the directories that `PathValidator` allows, including everything in
+ * them. The default is the working directory.
+ *
+ * @see \Medas\FileSystem\PathValidator
+ */
 #[Service]
 readonly class AllowedBasePaths implements ConfigOption
 {

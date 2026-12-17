@@ -14,9 +14,24 @@ namespace Medas\FileSystem;
 
 use Medas\Core\{Attributes\Service, Interfaces\FileFinder as FileFinderInterface};
 
+/**
+ * The default `FileFinder`. It returns each file as soon as it's found, so a large directory doesn't fill the memory.
+ *
+ * The files come in the order of the file system, so sort them when the order matters. Paths start with the directory
+ * as it was given, and have the separator of the operating system after that. A pattern that looks for a directory
+ * should match both `/` and `\`.
+ *
+ * @assumes No link in the directory leads back to a directory above it. Links are followed, so it would go round in
+ *          circles.
+ * @notFor Checking whether the directory may be read; use `PathValidator` for that.
+ */
 #[Service]
 readonly class FileFinder implements FileFinderInterface
 {
+    /**
+     * @throws Exceptions\CannotOpenDirectory When the directory, or one in it, can't be read. This only happens once
+     *                                        the result is used, and not when calling this method.
+     */
     public function find(string $directory, string $matchPattern, string|null $ignorePattern = null): \Generator
     {
         $handle = @opendir($directory);

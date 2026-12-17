@@ -14,9 +14,19 @@ namespace Medas\FileSystem;
 
 use Medas\Core\{Attributes\Service, Interfaces\DirectoryCreator as DirectoryCreatorInterface};
 
+/**
+ * The default `DirectoryCreator`. New directories can be changed by their owner and read by everyone (`0755`).
+ *
+ * @notFor Paths that come from outside the application. It creates any directory it's asked to; check those with
+ *         `PathValidator` first.
+ */
 #[Service]
 readonly class DirectoryCreator implements DirectoryCreatorInterface
 {
+    /**
+     * @throws Exceptions\CantCreateDirectoryException When the directory doesn't exist afterwards, for example because
+     *                                                 it isn't allowed or a file has that name.
+     */
     public function create(string $path): void
     {
         // Normalize path separators

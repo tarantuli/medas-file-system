@@ -14,6 +14,12 @@ namespace Medas\FileSystem\ConfigOptions;
 
 use Medas\Core\{Attributes\Service, Interfaces\ConfigGroup, Interfaces\ConfigOption};
 
+/**
+ * Config option `file-system.lock-max-retry-time`: how many seconds `LockingFileWriter` waits for a file that another
+ * process has locked.
+ *
+ * @see \Medas\FileSystem\LockingFileWriter
+ */
 #[Service]
 readonly class LockMaxRetryTime implements ConfigOption
 {

@@ -14,6 +14,9 @@ namespace Medas\FileSystem\ConfigOptions;
 
 use Medas\Core\{Attributes\Service, Interfaces\ConfigGroup};
 
+/**
+ * The `file-system` group of config options.
+ */
 #[Service]
 readonly class FileSystemGroup implements ConfigGroup
 {

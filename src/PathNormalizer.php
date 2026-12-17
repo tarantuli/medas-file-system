@@ -14,6 +14,13 @@ namespace Medas\FileSystem;
 
 use Medas\Core\Attributes\Service;
 
+/**
+ * Turns a path into an absolute one, only by looking at its text. So it also works for files that don't exist, and for
+ * paths of another operating system.
+ *
+ * @notFor Checking whether a path is safe. It doesn't notice links; use `PathValidator` for that.
+ * @see PathValidator
+ */
 #[Service]
 readonly class PathNormalizer
 {
@@ -22,7 +29,12 @@ readonly class PathNormalizer
     private const string DOUBLE_BACKSLASH = '\\\\';
 
     /**
-     * Turns the given path into an absolute path without . and .. directories
+     * Returns the absolute path, without `.` and `..` in it and without double separators.
+     *
+     * A path that starts with a slash keeps slashes, and one that starts with two backslashes keeps those. Other paths
+     * get `$directorySeparator`.
+     *
+     * @param string|null $workingDirectory What a relative path is relative to. By default, that's the current one.
      */
     public function normalize(
         string      $path,

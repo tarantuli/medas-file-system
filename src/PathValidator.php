@@ -14,12 +14,24 @@ namespace Medas\FileSystem;
 
 use Medas\Core\Attributes\{ConfigValue, Service};
 
+/**
+ * Checks whether a path is in one of the directories that the application allows, so input from outside can't lead to
+ * other files. Use the path it returns, and not the one that was checked.
+ *
+ * Links are followed, so a link inside an allowed directory can't be used to get out of it.
+ *
+ * @assumes Nobody changes a directory into a link between the check and the use of the path.
+ * @sideEffect Triggers a warning on every check when no directories are configured, since every path is allowed then.
+ * @see ConfigOptions\AllowedBasePaths
+ */
 #[Service]
 readonly class PathValidator
 {
     public function __construct(
+        /** Makes the path absolute. */
         private PathNormalizer $pathNormalizer,
 
+        /** Directories that don't exist are ignored. */
         #[ConfigValue(ConfigOptions\AllowedBasePaths::class)]
         private array          $allowedBasePaths = [],
     )
@@ -27,10 +39,11 @@ readonly class PathValidator
     }
 
     /**
-     * Validates that a path is within allowed directories
+     * Returns the absolute path, with any links in it resolved. The file doesn't have to exist.
      *
-     * @throws Exceptions\PathTraversalAttempt
-     * @throws Exceptions\PathNotInAllowedDirectory
+     * @throws Exceptions\PathTraversalAttempt When the path has `..` in it, even as part of a name, or is a link to
+     *                                         something that doesn't exist.
+     * @throws Exceptions\PathNotInAllowedDirectory When the path isn't in an allowed directory.
      */
     public function validate(string $path): string
     {

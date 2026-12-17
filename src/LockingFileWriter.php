@@ -14,13 +14,31 @@ namespace Medas\FileSystem;
 
 use Medas\Core\Attributes\{ConfigValue, Service};
 
+/**
+ * Reads and writes whole files in such a way that processes don't get in each other's way: nobody reads a file that's
+ * only half written, and two writes don't mix. Any number of processes can read a file at the same time.
+ *
+ * @assumes Every process that uses the file does so through this class, with the same lock directory. The lock doesn't
+ *          stop anything else from using the file.
+ * @assumes The application binds `$lockDirectory` with `addManualBinding()`. There's no config option for it, so the
+ *          service manager can't create this service otherwise.
+ * @sideEffect Creates the lock directory if it doesn't exist, and an empty `.lock` file in it for every file that's
+ *             used. Those stay there.
+ * @notFor Changing a file based on what's in it. The lock is released between `read()` and `write()`, so another
+ *         process can write in between.
+ * @see PathValidator
+ */
 #[Service]
 readonly class LockingFileWriter
 {
     public function __construct(
+        /** Checks every path before it's used. */
         private PathValidator $pathValidator,
+
+        /** Where the lock files go. Visitors of a website shouldn't be able to reach it. */
         private string        $lockDirectory,
 
+        /** How many seconds to wait for a lock. */
         #[ConfigValue(ConfigOptions\LockMaxRetryTime::class)]
         private float         $lockMaxRetryTime = 1.0,
     )
@@ -31,7 +49,12 @@ readonly class LockingFileWriter
     }
 
     /**
+     * Returns the contents of the file, after waiting for any process that's writing to it.
+     *
+     * @throws Exceptions\PathNotInAllowedDirectory When the path isn't in an allowed directory.
+     * @throws Exceptions\PathTraversalAttempt When the path has `..` in it.
      * @throws Exceptions\FailedToAcquireLockOnFile When another process keeps the file locked for too long.
+     * @throws Exceptions\FailedToReadFile When the file doesn't exist or can't be read.
      */
     public function read(string $path): string
     {
@@ -49,7 +72,13 @@ readonly class LockingFileWriter
     }
 
     /**
+     * Replaces the contents of the file, or adds to the end of it, after waiting for any process that's using it. The
+     * file is created if it doesn't exist, but its directory isn't.
+     *
+     * @throws Exceptions\PathNotInAllowedDirectory When the path isn't in an allowed directory.
+     * @throws Exceptions\PathTraversalAttempt When the path has `..` in it.
      * @throws Exceptions\FailedToAcquireLockOnFile When another process keeps the file locked for too long.
+     * @throws Exceptions\FailedToWriteFile When the file can't be written.
      */
     public function write(string $path, string $contents, bool $append = false): void
     {
