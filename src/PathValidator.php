@@ -56,7 +56,14 @@ readonly class PathValidator
         foreach ($this->allowedBasePaths as $basePath) {
             $realBase = realpath($basePath);
 
-            if ($realBase && str_starts_with($realPath, $realBase)) {
+            if ($realBase === false) {
+                continue;
+            }
+
+            // The separator at the end keeps `/data` from also allowing `/data-private`
+            $realBaseWithSeparator = rtrim($realBase, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+
+            if ($realPath === $realBase || str_starts_with($realPath, $realBaseWithSeparator)) {
                 return $realPath;
             }
         }

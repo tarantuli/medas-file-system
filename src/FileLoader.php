@@ -26,7 +26,7 @@ readonly class FileLoader implements FileLoaderInterface
             $validatedFile = $this->pathValidator->validate($fileName);
 
             // Verify the file is actually in the original directory (prevent symlink attacks)
-            if (!str_starts_with($validatedFile, $validatedDir)) {
+            if (!str_starts_with($validatedFile, rtrim($validatedDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
                 throw new Exceptions\PathTraversalAttempt($fileName);
             }
 
