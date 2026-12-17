@@ -22,23 +22,14 @@ readonly class LockingFileWriter
         }
     }
 
+    /**
+     * @throws Exceptions\FailedToAcquireLockOnFile When another process keeps the file locked for too long.
+     */
     public function read(string $path): string
     {
-        // Validate the path first
         $validPath = $this->pathValidator->validate($path);
 
-        $lock = new Locking\FileLock(
-            $validPath,
-            new Locking\Settings(
-                $this->lockDirectory,
-                Locking\FileLock::SHARED,
-                maxRetryTime: $this->lockMaxRetryTime
-            )
-        );
-
-        try {
-            $lock->acquire();
-
+        return $this->whileLocked($validPath, LOCK_SH, function () use ($validPath): string {
             $contents = @file_get_contents($validPath);
 
             if ($contents === false) {
@@ -46,39 +37,76 @@ readonly class LockingFileWriter
             }
 
             return $contents;
+        });
+    }
+
+    /**
+     * @throws Exceptions\FailedToAcquireLockOnFile When another process keeps the file locked for too long.
+     */
+    public function write(string $path, string $contents, bool $append = false): void
+    {
+        $validPath = $this->pathValidator->validate($path);
+
+        $this->whileLocked(
+            $validPath,
+            LOCK_EX,
+            function () use ($validPath, $contents, $append): void {
+                $result = @file_put_contents($validPath, $contents, $append ? FILE_APPEND : 0);
+
+                if ($result === false) {
+                    throw new Exceptions\FailedToWriteFile($validPath);
+                }
+            });
+    }
+
+    private function whileLocked(string $path, int $lockType, \Closure $operation): mixed
+    {
+        // The lock is on a file of its own, because a lock on the target itself would get in the way of
+        // `file_get_contents()` and `file_put_contents()` on Windows, where locks are mandatory.
+        $lockPath = $this->lockDirectory . DIRECTORY_SEPARATOR . sha1($path) . '.lock';
+        $lockFile = @fopen($lockPath, 'c');
+
+        if ($lockFile === false) {
+            throw new Exceptions\FailedToOpenFile($lockPath);
         }
 
-        finally{
-            $lock->release();
+        try {
+            if (!$this->waitForLock($lockFile, $lockType)) {
+                throw new Exceptions\FailedToAcquireLockOnFile(
+                    $lockType === LOCK_SH ? 'shared' : 'exclusive',
+                    $path
+                );
+            }
+
+            return $operation();
+        }
+        finally {
+            flock($lockFile, LOCK_UN);
+
+            fclose($lockFile);
         }
     }
 
-    public function write(string $path, string $contents, bool $append = false): void
+    /**
+     * @param resource $lockFile
+     */
+    private function waitForLock(mixed $lockFile, int $lockType): bool
     {
-        // Validate the path first
-        $validPath = $this->pathValidator->validate($path);
+        $deadline = microtime(true) + $this->lockMaxRetryTime;
+        $pauseInMicroseconds = 5_000;
 
-        $lock = new Locking\FileLock(
-            $validPath,
-            new Locking\Settings(
-                $this->lockDirectory,
-                Locking\FileLock::EXCLUSIVE,
-                maxRetryTime: $this->lockMaxRetryTime
-            )
-        );
+        while (!flock($lockFile, $lockType | LOCK_NB)) {
+            $remainingMicroseconds = (int) (($deadline - microtime(true)) * 1_000_000);
 
-        try {
-            $lock->acquire();
-
-            $result = @file_put_contents($validPath, $contents, $append ? FILE_APPEND : 0);
-
-            if ($result === false) {
-                throw new Exceptions\FailedToWriteFile($validPath);
+            if ($remainingMicroseconds <= 0) {
+                return false;
             }
+
+            usleep(min($pauseInMicroseconds, $remainingMicroseconds));
+
+            $pauseInMicroseconds = min($pauseInMicroseconds * 2, 250_000);
         }
 
-        finally{
-            $lock->release();
-        }
+        return true;
     }
 }
