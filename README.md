@@ -219,3 +219,11 @@ If `allowed-base-paths` is not configured it defaults to `getcwd()` and emits an
 **Lock directory** — `LockingFileWriter` takes a lock directory as a constructor argument (injected by the DI container). Ensure the directory is writable by the PHP process and is not web-accessible.
 
 **Concurrency** — `LockingFileWriter` uses PHP advisory locking (`flock`). Multiple processes writing to the same file will queue up and retry with exponential back-off. Increase `lock-max-retry-time` if your workload involves high contention on a single file.
+
+## License
+
+Copyright (c) Patrick Morpey
+
+This package is licensed under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/); see the `LICENSE` file.
+In short: you may use it in any project, commercial or otherwise. If you distribute modified versions of these files,
+those files must stay under the MPL 2.0 with their copyright notices intact.
