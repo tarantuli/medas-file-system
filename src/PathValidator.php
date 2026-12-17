@@ -42,13 +42,7 @@ readonly class PathValidator
         // Normalize path separators
         $path = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path);
 
-        // Resolve to the real path if it exists
-        $realPath = realpath($path);
-
-        if ($realPath === false) {
-            // File doesn't exist yet - normalize the path
-            $realPath = $this->pathNormalizer->normalize($path);
-        }
+        $realPath = $this->resolve($path);
 
         // Check against allowed base paths
         if (empty($this->allowedBasePaths)) {
@@ -77,5 +71,40 @@ readonly class PathValidator
         }
 
         throw new Exceptions\PathNotInAllowedDirectory($path, $this->allowedBasePaths);
+    }
+
+    /**
+     * Returns the real path, also when the last part of it doesn't exist yet. Only looking at the text of such a path
+     * would miss a symbolic link in the part that does exist, which can lead out of the allowed directories.
+     */
+    private function resolve(string $path): string
+    {
+        $existingPath = $this->pathNormalizer->normalize($path);
+        $missingParts = [];
+
+        while (($realPath = realpath($existingPath)) === false) {
+            $parent = dirname($existingPath);
+
+            // A link to something that doesn't exist: creating this file would create the target of the link
+            if (is_link($existingPath)) {
+                throw new Exceptions\PathTraversalAttempt($path);
+            }
+
+            if ($parent === $existingPath) {
+                return $this->pathNormalizer->normalize($path);
+            }
+
+            array_unshift($missingParts, basename($existingPath));
+
+            $existingPath = $parent;
+        }
+
+        if ($missingParts === []) {
+            return $realPath;
+        }
+
+        return rtrim($realPath, DIRECTORY_SEPARATOR)
+            . DIRECTORY_SEPARATOR
+            . implode(DIRECTORY_SEPARATOR, $missingParts);
     }
 }

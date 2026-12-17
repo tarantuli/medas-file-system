@@ -17,7 +17,7 @@ Secure filesystem utilities with path traversal prevention, directory whitelisti
 | `FileFinder`        | Recursively yields file paths matching a regex or extension; yields from a generator to avoid loading all paths into memory |
 | `FileLoader`        | `require_once`s all PHP files in a validated directory, with a secondary check against symlink-based traversal              |
 | `TemporaryFiles`    | Creates temp files and deletes them automatically on PHP shutdown                                                           |
-| `StreamReader`      | Byte-level random-access reader with `seek`, `forward`, `current`, `read`, and `write`                                      |
+| `StreamReader`      | Byte-level random-access reader with `seek`, `forward`, `current`, and `read`                                               |
 
 `LockingFileWriter` uses a dedicated lock directory where a SHA1-named `.lock` file is created per target path. It retries with exponential back-off up to the configured `lock-max-retry-time`.
 
@@ -122,8 +122,9 @@ readonly class TemplateLoader
     {
         $paths = [];
 
-        // Find all .html files, ignoring anything in a 'draft' subdirectory
-        foreach ($this->fileFinder->findByExtension($directory, 'html', '/\/draft\//') as $path) {
+        // Find all .html files, ignoring anything in a 'draft' subdirectory. Paths have
+        // the separator of the operating system, so match both.
+        foreach ($this->fileFinder->findByExtension($directory, 'html', '~[/\\\\]draft[/\\\\]~') as $path) {
             $paths[] = $path;
         }
 
@@ -214,9 +215,9 @@ file-system:
   lock-max-retry-time: 2.0
 ```
 
-If `allowed-base-paths` is not configured it defaults to `getcwd()` and emits an `E_USER_WARNING`. Any write attempt to a path outside the whitelist throws `PathNotInAllowedDirectory`; any path containing `..` throws `PathTraversalAttempt`.
+If `allowed-base-paths` is not configured it defaults to `getcwd()`. An empty list allows every path, and emits an `E_USER_WARNING` each time. Any write attempt to a path outside the whitelist throws `PathNotInAllowedDirectory`; any path containing `..` throws `PathTraversalAttempt`.
 
-**Lock directory** — `LockingFileWriter` takes a lock directory as a constructor argument (injected by the DI container). Ensure the directory is writable by the PHP process and is not web-accessible.
+**Lock directory** — `LockingFileWriter` takes a lock directory as a constructor argument. There's no config option for it, so bind it in your package: `$config->addManualBinding(LockingFileWriter::class, 'lockDirectory', 'var/locks')`. Ensure the directory is writable by the PHP process and is not web-accessible.
 
 **Concurrency** — `LockingFileWriter` uses PHP advisory locking (`flock`). Multiple processes writing to the same file will queue up and retry with exponential back-off. Increase `lock-max-retry-time` if your workload involves high contention on a single file.
 
